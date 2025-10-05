@@ -1,0 +1,169 @@
+@page "/cameras"
+@rendermode InteractiveServer
+@using HarryProject.Web.Models
+@using HarryProject.Web.Services
+@using Microsoft.AspNetCore.Components.Forms
+@inject SiteServices SiteServices
+
+<PageTitle>Cameras - Plant Monitoring</PageTitle>
+
+<h3>Camera Management</h3>
+
+<div class="container-fluid">
+    <div class="row g-4">
+        <div class="col-12 col-lg-8">
+            <div class="d-flex flex-column h-100">
+                <h4>Existing Cameras</h4>
+        @if (cameras == null)
+        {
+            <p><em>Loading...</em></p>
+        }
+        else if(cameras.Count == 0)
+        {
+            <p><em>No cameras found.</em></p>
+        }
+        else if (!cameras.Any())
+        {
+            <p><em>No cameras found.</em></p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-striped table-hover">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Serial Number</th>
+                            <th>Camera Type</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var camera in cameras)
+                        {
+                            <tr>
+                                <td>@camera.Id</td>
+                                <td>@camera.SerialNumber</td>
+                                <td>@camera.CameraType</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+            </div>
+        </div>
+
+        <div class="col-12 col-lg-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h4>Add New Camera</h4>
+                    <EditForm Model="@newCamera" OnValidSubmit="@HandleValidSubmit">
+                        <div class="mb-3">
+                            <label for="serialNumber" class="form-label">Serial Number</label>
+                            <InputText id="serialNumber" class="form-control" @bind-Value="newCamera.SerialNumber" />
+                        </div>
+                        <div class="mb-3">
+                            <label for="cameraType" class="form-label">Camera Type</label>
+                            <InputSelect id="cameraType" class="form-control" @bind-Value="newCamera.CameraType">
+                                <option value="">Select type...</option>
+                                <option value="RGB">RGB</option>
+                                <option value="Infrared">Infrared</option>
+                                <option value="Depth">Depth</option>
+                            </InputSelect>
+                        </div>
+                        <div class="d-grid">
+                            <button type="submit" class="btn btn-primary" disabled="@isSubmitting">
+                                @if (isSubmitting)
+                                {
+                                    <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                                    <text> Adding...</text>
+                                }
+                                else
+                                {
+                                    <text>Add Camera</text>
+                                }
+                            </button>
+                        </div>
+                    </EditForm>
+
+                    @if (!string.IsNullOrEmpty(errorMessage))
+                    {
+                        <div class="alert alert-danger mt-3" role="alert">
+                            @errorMessage
+                        </div>
+                    }
+
+                    @if (!string.IsNullOrEmpty(successMessage))
+                    {
+                        <div class="alert alert-success mt-3" role="alert">
+                            @successMessage
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private List<CameraDto>? cameras;
+    private NewCameraModel newCamera = new();
+    private bool isSubmitting = false;
+    private string errorMessage = "";
+    private string successMessage = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadCameras();
+    }
+
+    private async Task LoadCameras()
+    {
+        try
+        {
+            cameras = await SiteServices.GetCamerasAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error loading cameras: {ex.Message}";
+        }
+    }
+
+    private async Task HandleValidSubmit()
+    {
+        if (string.IsNullOrWhiteSpace(newCamera.SerialNumber) || string.IsNullOrWhiteSpace(newCamera.CameraType))
+        {
+            errorMessage = "Please fill in all fields.";
+            return;
+        }
+
+        isSubmitting = true;
+        errorMessage = "";
+        successMessage = "";
+
+        try
+        {
+            var createdCamera = await SiteServices.CreateCameraAsync(newCamera.SerialNumber, newCamera.CameraType);
+            if (createdCamera != null)
+            {
+                successMessage = $"Camera {createdCamera.SerialNumber} added successfully!";
+                newCamera = new(); // Reset form
+                await LoadCameras(); // Refresh list
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error adding camera: {ex.Message}";
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+
+    public class NewCameraModel
+    {
+        public string SerialNumber { get; set; } = "";
+        public string CameraType { get; set; } = "";
+    }
+}

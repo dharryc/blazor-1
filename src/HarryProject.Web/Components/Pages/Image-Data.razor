@@ -1,0 +1,439 @@
+@page "/image-data"
+@rendermode InteractiveServer
+@using HarryProject.Web.Models
+@using HarryProject.Web.Services
+@using Microsoft.AspNetCore.Components.Forms
+@inject SiteServices PlantService
+
+<PageTitle>Image Data - Plant Monitoring</PageTitle>
+
+<h3>Image Data Management</h3>
+<p>View and manage captured images from your plant monitoring system.</p>
+
+<div class="container-fluid">
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-sm-6 col-md-3">
+            <div class="card h-100">
+                <div class="card-body text-center">
+                    <h5 class="card-title">Parent Images</h5>
+                    <h3 class="text-primary">@(parentImages?.Count ?? 0)</h3>
+                    <small class="text-muted">Main captures</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-sm-6 col-md-3">
+            <div class="card h-100">
+                <div class="card-body text-center">
+                    <h5 class="card-title">Child Images</h5>
+                    <h3 class="text-success">@(childImages?.Count ?? 0)</h3>
+                    <small class="text-muted">Plant extracts</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-sm-6 col-md-3">
+            <div class="card h-100">
+                <div class="card-body text-center">
+                    <h5 class="card-title">Active Cameras</h5>
+                    <h3 class="text-info">@(cameras?.Count ?? 0)</h3>
+                    <small class="text-muted">Recording devices</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-sm-6 col-md-3">
+            <div class="card h-100">
+                <div class="card-body text-center">
+                    <h5 class="card-title">Sections</h5>
+                    <h3 class="text-warning">@(sections?.Count ?? 0)</h3>
+                    <small class="text-muted">Monitored areas</small>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<ul class="nav nav-tabs mb-4" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link @(activeTab == "parent" ? "active" : "")" 
+                @onclick='() => SetActiveTab("parent")' 
+                type="button" role="tab">
+            Parent Images
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link @(activeTab == "child" ? "active" : "")" 
+                @onclick='() => SetActiveTab("child")' 
+                type="button" role="tab">
+            Child Images
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link @(activeTab == "add" ? "active" : "")" 
+                @onclick='() => SetActiveTab("add")' 
+                type="button" role="tab">
+            Add New Image
+        </button>
+    </li>
+</ul>
+
+<div class="tab-content">
+    @if (activeTab == "parent")
+    {
+        <div class="tab-pane fade show active">
+            <h4>Parent Images</h4>
+            @if (parentImages == null)
+            {
+                <div class="d-flex justify-content-center">
+                    <div class="spinner-border" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                </div>
+            }
+            else if (!parentImages.Any())
+            {
+                <div class="alert alert-info">
+                    <p>No parent images found. Start capturing images to see them here.</p>
+                </div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Captured</th>
+                                <th>Camera</th>
+                                <th>Section</th>
+                                <th>Location</th>
+                                <th>Lighting</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var image in parentImages)
+                            {
+                                <tr>
+                                    <td>@image.Id</td>
+                                    <td>
+                                        <small>@image.TimeCaptured.ToString("MM/dd/yyyy HH:mm")</small>
+                                    </td>
+                                    <td>Camera @image.CameraUsed</td>
+                                    <td>Section @image.Section</td>
+                                    <td>
+                                        X: @image.RobotXCoord.ToString("F1"), 
+                                        Y: @image.RobotYCoord.ToString("F1")
+                                    </td>
+                                    <td>@(image.NaturalLighting ? "Natural" : "Artificial")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    }
+
+    @if (activeTab == "child")
+    {
+        <div class="tab-pane fade show active">
+            <h4>Child Images (Plant Extracts)</h4>
+            @if (childImages == null)
+            {
+                <div class="d-flex justify-content-center">
+                    <div class="spinner-border" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                </div>
+            }
+            else if (!childImages.Any())
+            {
+                <div class="alert alert-info">
+                    <p>No plant extracts found. Child images are created when plants are identified in parent images.</p>
+                </div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Parent Image</th>
+                                <th>Plant Location</th>
+                                <th>Crop Info</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var child in childImages)
+                            {
+                                <tr>
+                                    <td>@child.Id</td>
+                                    <td>Parent @child.ParentImageId</td>
+                                    <td>
+                                        X: @child.PlantXCoord.ToString("F1"), 
+                                        Y: @child.PlantYCoord.ToString("F1")
+                                    </td>
+                                    <td>
+                                        @if (child.ImgCroppedLength.HasValue)
+                                        {
+                                            <text>@child.ImgCroppedLength x @child.ImgCroppedWidth px (@child.ImgXCropped, @child.ImgYCropped)</text>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted">No crop data</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    }
+
+    @if (activeTab == "add")
+    {
+        <div class="tab-pane fade show active">
+            <h4>Add New Parent Image</h4>
+            <div class="row">
+                <div class="col-md-8">
+                    <EditForm Model="@newParentImage" OnValidSubmit="@HandleAddParentImage">
+                        <div class="row g-3">
+                            <div class="col-12 col-lg-6">
+                                <div class="mb-3">
+                                    <label class="form-label">Camera</label>
+                                    <InputSelect class="form-control" @bind-Value="newParentImage.CameraUsed">
+                                        <option value="0">Select camera...</option>
+                                        @if (cameras != null)
+                                        {
+                                            @foreach (var camera in cameras)
+                                            {
+                                                <option value="@camera.Id">@camera.SerialNumber (@camera.CameraType)</option>
+                                            }
+                                        }
+                                    </InputSelect>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">Planting Section</label>
+                                    <InputSelect class="form-control" @bind-Value="newParentImage.Section">
+                                        <option value="0">Select section...</option>
+                                        @if (sections != null)
+                                        {
+                                            @foreach (var plantingSection in sections)
+                                            {
+                                                <option value="@plantingSection.Id">Section @plantingSection.Id (@plantingSection.GrowthDensity density)</option>
+                                            }
+                                        }
+                                    </InputSelect>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">Image File Path</label>
+                                    <InputText class="form-control" @bind-Value="newParentImage.ImageStoredAt" placeholder="/images/capture_001.jpg" />
+                                </div>
+                            </div>
+                            <div class="col-12 col-lg-6">
+                                <div class="mb-3">
+                                    <label class="form-label">Robot X Coordinate</label>
+                                    <InputNumber class="form-control" @bind-Value="newParentImage.RobotXCoord" step="0.1" />
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">Robot Y Coordinate</label>
+                                    <InputNumber class="form-control" @bind-Value="newParentImage.RobotYCoord" step="0.1" />
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">Camera Angle</label>
+                                    <InputNumber class="form-control" @bind-Value="newParentImage.CameraAngle" step="0.1" />
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="row g-3">
+                            <div class="col-12 col-lg-6">
+                                <div class="mb-3 form-check">
+                                    <InputCheckbox class="form-check-input" @bind-Value="newParentImage.NaturalLighting" />
+                                    <label class="form-check-label">Natural Lighting</label>
+                                </div>
+                            </div>
+                            <div class="col-12 col-lg-6">
+                                <div class="mb-3 form-check">
+                                    <InputCheckbox class="form-check-input" @bind-Value="newParentImage.ArtificialLighting" />
+                                    <label class="form-check-label">Artificial Lighting</label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary" disabled="@isSubmitting">
+                            @if (isSubmitting)
+                            {
+                                <span class="spinner-border spinner-border-sm" role="status"></span>
+                                <text> Adding...</text>
+                            }
+                            else
+                            {
+                                <text>Add Parent Image</text>
+                            }
+                        </button>
+                    </EditForm>
+                </div>
+                <div class="col-md-4">
+                    <div class="alert alert-info">
+                        <h6>Requirements:</h6>
+                        <ul class="small mb-0">
+                            <li>Exactly one lighting type must be selected</li>
+                            <li>Coordinates should be in meters</li>
+                            <li>Camera angle in degrees</li>
+                            <li>File path should be relative to image storage</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            @if (!string.IsNullOrEmpty(errorMessage))
+            {
+                <div class="alert alert-danger mt-3">
+                    @errorMessage
+                </div>
+            }
+
+            @if (!string.IsNullOrEmpty(successMessage))
+            {
+                <div class="alert alert-success mt-3">
+                    @successMessage
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private List<ParentImageDto>? parentImages;
+    private List<ChildImageDto>? childImages;
+    private List<CameraDto>? cameras;
+    private List<PlantingSectionDto>? sections;
+    
+    private string activeTab = "parent";
+    private bool isSubmitting = false;
+    private string errorMessage = "";
+    private string successMessage = "";
+
+    private NewParentImageModel newParentImage = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        try
+        {
+            parentImages = await PlantService.GetParentImagesAsync();
+            childImages = await PlantService.GetChildImagesAsync();
+            cameras = await PlantService.GetCamerasAsync();
+            sections = await PlantService.GetPlantingSectionsAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error loading data: {ex.Message}";
+        }
+    }
+
+    private void SetActiveTab(string tab)
+    {
+        activeTab = tab;
+        errorMessage = "";
+        successMessage = "";
+    }
+
+    private async Task HandleAddParentImage()
+    {
+        // Validation
+        if (newParentImage.CameraUsed == 0)
+        {
+            errorMessage = "Please select a camera.";
+            return;
+        }
+
+        if (newParentImage.Section == 0)
+        {
+            errorMessage = "Please select a planting section.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(newParentImage.ImageStoredAt))
+        {
+            errorMessage = "Please provide an image file path.";
+            return;
+        }
+
+        if (newParentImage.NaturalLighting == newParentImage.ArtificialLighting)
+        {
+            errorMessage = "Exactly one lighting type must be selected.";
+            return;
+        }
+
+        isSubmitting = true;
+        errorMessage = "";
+        successMessage = "";
+
+        try
+        {
+            var dto = new CreateParentImageDto(
+                newParentImage.RobotXCoord,
+                newParentImage.RobotYCoord,
+                newParentImage.CenterXCoord,
+                newParentImage.CenterYCoord,
+                newParentImage.CameraAngle,
+                DateTime.Now, // TimeCaptured
+                newParentImage.CameraUsed,
+                newParentImage.ImageStoredAt,
+                newParentImage.HeightOfCamera,
+                newParentImage.RowNumber,
+                newParentImage.DistanceInRow,
+                newParentImage.Section,
+                newParentImage.NaturalLighting,
+                newParentImage.ArtificialLighting,
+                newParentImage.LightingIntensityLumen,
+                newParentImage.LightingIntensitySetting,
+                newParentImage.LightingColorHex
+            );
+
+            var result = await PlantService.CreateParentImageAsync(dto);
+            if (result != null)
+            {
+                successMessage = $"Parent image #{result.Id} added successfully!";
+                newParentImage = new NewParentImageModel();
+                await LoadData();
+                StateHasChanged();
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error adding image: {ex.Message}";
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+
+    public class NewParentImageModel
+    {
+        public float RobotXCoord { get; set; }
+        public float RobotYCoord { get; set; }
+        public float? CenterXCoord { get; set; }
+        public float? CenterYCoord { get; set; }
+        public float CameraAngle { get; set; }
+        public int CameraUsed { get; set; }
+        public string ImageStoredAt { get; set; } = "";
+        public float? HeightOfCamera { get; set; }
+        public int? RowNumber { get; set; }
+        public float? DistanceInRow { get; set; }
+        public int Section { get; set; }
+        public bool NaturalLighting { get; set; } = true;
+        public bool ArtificialLighting { get; set; } = false;
+        public float? LightingIntensityLumen { get; set; }
+        public string? LightingIntensitySetting { get; set; }
+        public string? LightingColorHex { get; set; }
+    }
+}

@@ -1,0 +1,70 @@
+﻿@page "/"
+@rendermode InteractiveServer
+@using HarryProject.Web.Services
+@inject SiteServices PlantService
+
+<PageTitle>Harry's Super Cool Project</PageTitle>
+
+<h1>Plant Monitoring System</h1>
+<p>Track cameras, planting sections, and image data all in one place.</p>
+
+<div class="container-fluid">
+    <div class="row g-4">
+        <div class="col-12 col-sm-6 col-lg-4">
+            <div class="card h-100">
+                <div class="card-body d-flex flex-column">
+                    <h5 class="card-title">Cameras</h5>
+                    <p class="card-text flex-grow-1">Manage your monitoring cameras (RGB, Infrared, Depth).</p>
+                    <p class="card-text"><strong>@cameraCount cameras registered</strong></p>
+                    <a href="/cameras" class="btn btn-primary mt-auto">Manage Cameras</a>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-12 col-sm-6 col-lg-4">
+            <div class="card h-100">
+                <div class="card-body d-flex flex-column">
+                    <h5 class="card-title">Planting Sections</h5>
+                    <p class="card-text flex-grow-1">Configure your planting areas with density, watering, and fertilizer settings.</p>
+                    <p class="card-text"><strong>@sectionCount sections configured</strong></p>
+                    <a href="/planting-sections" class="btn btn-primary mt-auto">Manage Sections</a>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-12 col-sm-6 col-lg-4">
+            <div class="card h-100">
+                <div class="card-body d-flex flex-column">
+                    <h5 class="card-title">Image Data</h5>
+                    <p class="card-text flex-grow-1">View captured images and their analysis data.</p>
+                    <p class="card-text"><strong>@imageCount images captured</strong></p>
+                    <a href="/image-data" class="btn btn-primary mt-auto">View Images</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private int cameraCount = 0;
+    private int sectionCount = 0;
+    private int imageCount = 0;
+
+    public async Task StartupNumbers()
+    {
+        try
+        {
+            var cameras = await PlantService.GetCamerasAsync();
+            cameraCount = cameras.Count;
+            
+            var sections = await PlantService.GetPlantingSectionsAsync();
+            sectionCount = sections.Count;
+            
+            var images = await PlantService.GetParentImagesAsync();
+            imageCount = images.Count;
+        }
+        catch
+        {
+        }
+    }
+}
